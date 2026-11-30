@@ -3,7 +3,11 @@ import type {
   SpeechLanguage,
 } from './types';
 
-import { parseVoiceCommand } from './voiceCommands';
+import { parseVoiceCommands } from './voiceCommands';
+
+// Configuración del reconocimiento.
+const RESTART_DELAY = 250;
+const MAX_EMPTY_SESSIONS = 3;
 
 // Estados del reconocimiento de voz.
 export type SpeechStatus =
@@ -11,7 +15,6 @@ export type SpeechStatus =
   | 'starting'
   | 'listening';
 
-// Tipos mínimos de los eventos del navegador.
 export interface SpeechAlternative {
   readonly transcript: string;
 }
@@ -31,7 +34,7 @@ export interface SpeechErrorEvent {
   readonly message?: string;
 }
 
-// Contrato utilizado para comunicarse con el navegador.
+// Contrato de comunicación con el navegador.
 export interface SpeechRecognitionPort {
   lang: string;
   continuous: boolean;
@@ -56,15 +59,14 @@ export interface SpeechRecognitionPort {
 export type SpeechRecognitionConstructor =
   new () => SpeechRecognitionPort;
 
-// Compatibilidad con implementaciones estándar y prefijadas.
 interface SpeechWindow {
   SpeechRecognition?: SpeechRecognitionConstructor;
   webkitSpeechRecognition?: SpeechRecognitionConstructor;
 }
 
-// Configuración y eventos del reconocimiento.
 export interface SpeechOptions {
   language: SpeechLanguage;
+  debug?: boolean;
 
   onCommand: (direction: Direction) => void;
 
@@ -75,14 +77,13 @@ export interface SpeechOptions {
   onError?: (message: string) => void;
 }
 
-// Operaciones disponibles para el controlador del juego.
 export interface SpeechController {
   start(): boolean;
   stop(): void;
   dispose(): void;
 }
 
-// Localiza la implementación disponible en el navegador.
+// Detecta la implementación disponible en el navegador.
 export function getSpeechRecognitionConstructor():
   SpeechRecognitionConstructor | null {
 
@@ -97,12 +98,11 @@ export function getSpeechRecognitionConstructor():
     ?? null;
 }
 
-// Comprueba si el navegador soporta reconocimiento de voz.
 export function isSpeechRecognitionSupported(): boolean {
   return getSpeechRecognitionConstructor() !== null;
 }
 
-// Traduce los errores del navegador a mensajes comprensibles.
+// Traduce los errores del navegador.
 export function getSpeechErrorMessage(
   error: string,
 ): string {
@@ -133,7 +133,7 @@ export function getSpeechErrorMessage(
   }
 }
 
-// Crea un controlador independiente de React.
+// Controlador de sesiones individuales de reconocimiento.
 export function createSpeechController(
   options: SpeechOptions,
   Recognition = getSpeechRecognitionConstructor(),
@@ -144,54 +144,136 @@ export function createSpeechController(
   }
 
   let active: SpeechRecognitionPort | null = null;
+
+  let requested = false;
   let disposed = false;
+  let emptySessions = 0;
 
-  // Finaliza la sesión sin aceptar resultados pendientes.
+  let restartTimer:
+    ReturnType<typeof setTimeout> | null = null;
+
+  // Registra información temporal para el diagnóstico.
+  function debug(
+    event: string,
+    details?: unknown,
+  ): void {
+
+    if (options.debug) {
+      console.info(
+        `[Speech ${options.language}] ${event}`,
+        details ?? '',
+      );
+    }
+  }
+
+  // Cancela cualquier reactivación pendiente.
+  function cancelRestart(): void {
+
+    if (restartTimer !== null) {
+      clearTimeout(restartTimer);
+      restartTimer = null;
+    }
+  }
+
+  // Detiene completamente el reconocimiento.
   function stop(): void {
-    const current = active;
 
-    if (!current) return;
+    const wasRequested = requested;
+
+    requested = false;
+
+    cancelRestart();
+
+    const current = active;
 
     active = null;
 
-    try {
-      current.abort();
-    } catch {
-      // La sesión podría haber terminado previamente.
+    if (current) {
+      try {
+        current.abort();
+      } catch {
+        // La sesión podría haber terminado.
+      }
     }
 
-    options.onStatus?.('idle');
+    if (wasRequested || current) {
+      options.onStatus?.('idle');
+    }
+
+    debug('Reconocimiento detenido');
   }
 
-  // Inicia una nueva sesión de reconocimiento.
-  function start(): boolean {
+  // Programa una sesión nueva después de finalizar la anterior.
+  function scheduleRestart(): void {
 
-    if (disposed || active !== null) {
+    if (!requested || disposed) {
+      return;
+    }
+
+    cancelRestart();
+
+    options.onStatus?.('starting');
+
+    restartTimer = setTimeout(() => {
+
+      restartTimer = null;
+
+      if (
+        requested &&
+        !disposed &&
+        active === null
+      ) {
+        beginSession();
+      }
+
+    }, RESTART_DELAY);
+  }
+
+  // Inicia una sesión individual.
+  function beginSession(): boolean {
+
+    if (
+      !requested ||
+      disposed ||
+      active !== null
+    ) {
       return false;
     }
 
     try {
+
       const recognition = new Recognition!();
 
-      // Configura el idioma y los resultados definitivos.
       recognition.lang = options.language;
-      recognition.continuous = true;
+
+      // Reconoce una expresión por sesión.
+      recognition.continuous = false;
+
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
 
       const processed = new Set<number>();
 
-      // Informa que el micrófono está escuchando.
+      let receivedResult = false;
+
       recognition.onstart = () => {
+
         if (active !== recognition) return;
+
+        debug('Micrófono escuchando');
 
         options.onStatus?.('listening');
       };
 
-      // Procesa únicamente comandos nuevos y definitivos.
+      // Procesa únicamente resultados definitivos.
       recognition.onresult = event => {
 
         if (active !== recognition) return;
+
+        debug('Evento recibido', {
+          resultIndex: event.resultIndex,
+          resultsLength: event.results.length,
+        });
 
         for (
           let index = event.resultIndex;
@@ -203,7 +285,10 @@ export function createSpeechController(
 
           const result = event.results[index];
 
-          if (!result.isFinal || processed.has(index)) {
+          if (
+            !result.isFinal ||
+            processed.has(index)
+          ) {
             continue;
           }
 
@@ -213,23 +298,50 @@ export function createSpeechController(
 
           if (!transcript) continue;
 
+          receivedResult = true;
+          emptySessions = 0;
+
+          debug('Texto reconocido', transcript);
+
           options.onTranscript?.(transcript);
 
           if (active !== recognition) break;
 
-          const direction = parseVoiceCommand(transcript);
+          const directions =
+            parseVoiceCommands(transcript);
 
-          if (direction !== null) {
+          debug('Direcciones interpretadas', directions);
+
+          for (const direction of directions) {
+
+            if (
+              active !== recognition ||
+              !requested
+            ) {
+              break;
+            }
+
             options.onCommand(direction);
           }
         }
       };
 
-      // Gestiona errores de permisos, audio y conexión.
+      // Gestiona los errores del reconocimiento.
       recognition.onerror = event => {
 
         if (active !== recognition) return;
 
+        debug('Error', {
+          error: event.error,
+          message: event.message,
+        });
+
+        // El silencio permite intentar una sesión nueva.
+        if (event.error === 'no-speech') {
+          return;
+        }
+
+        // Los demás errores detienen el micrófono.
         stop();
 
         options.onError?.(
@@ -237,25 +349,57 @@ export function createSpeechController(
         );
       };
 
-      // Actualiza el estado cuando termina el reconocimiento.
+      // Renueva la sesión cuando el navegador termina.
       recognition.onend = () => {
 
         if (active !== recognition) return;
 
         active = null;
 
-        options.onStatus?.('idle');
+        debug('Sesión finalizada', {
+          receivedResult,
+        });
+
+        if (!requested || disposed) {
+          return;
+        }
+
+        if (!receivedResult) {
+          emptySessions++;
+        }
+
+        // Evita reintentos indefinidos sin resultados.
+        if (emptySessions >= MAX_EMPTY_SESSIONS) {
+
+          stop();
+
+          options.onError?.(
+            'No se detectó voz después de varios intentos.',
+          );
+
+          return;
+        }
+
+        scheduleRestart();
       };
 
       active = recognition;
 
       options.onStatus?.('starting');
 
+      debug('Iniciando sesión', {
+        language: recognition.lang,
+        continuous: recognition.continuous,
+      });
+
       recognition.start();
 
       return true;
 
-    } catch {
+    } catch (error) {
+
+      debug('Error de inicio', error);
+
       stop();
 
       options.onError?.(
@@ -266,9 +410,24 @@ export function createSpeechController(
     }
   }
 
-  // Libera los recursos definitivamente.
+  // Activa el reconocimiento desde la interfaz.
+  function start(): boolean {
+
+    if (disposed || requested) {
+      return false;
+    }
+
+    requested = true;
+    emptySessions = 0;
+
+    return beginSession();
+  }
+
+  // Libera definitivamente todos los recursos.
   function dispose(): void {
+
     disposed = true;
+
     stop();
   }
 

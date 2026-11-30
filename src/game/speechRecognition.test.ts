@@ -1,5 +1,6 @@
 import {
   beforeEach,
+  afterEach,
   describe,
   expect,
   it,
@@ -74,7 +75,14 @@ function createOptions() {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
+
   FakeRecognition.instances = [];
+});
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
 });
 
 // Comprueba la creación y configuración del servicio.
@@ -134,7 +142,7 @@ describe('Configuración de Speech Recognition', () => {
 
     const recognition = getRecognition();
 
-    expect(recognition.continuous).toBe(true);
+    expect(recognition.continuous).toBe(false);
     expect(recognition.interimResults).toBe(false);
     expect(recognition.maxAlternatives).toBe(1);
   });
@@ -222,7 +230,7 @@ describe('Control del micrófono', () => {
     expect(FakeRecognition.instances).toHaveLength(2);
   });
 
-  it('actualiza el estado cuando termina una sesión', () => {
+  it('renueva automáticamente una sesión finalizada', () => {
     const options = createOptions();
 
     const controller = createSpeechController(
@@ -232,12 +240,24 @@ describe('Control del micrófono', () => {
 
     controller.start();
 
-    getRecognition().onend?.();
+    const previous = getRecognition();
+
+    previous.onend?.();
 
     expect(options.onStatus)
-      .toHaveBeenLastCalledWith('idle');
+      .toHaveBeenLastCalledWith('starting');
 
-    expect(controller.start()).toBe(true);
+    vi.advanceTimersByTime(250);
+
+    expect(FakeRecognition.instances)
+      .toHaveLength(2);
+
+    expect(getRecognition()).not.toBe(previous);
+
+    expect(getRecognition().start)
+      .toHaveBeenCalledOnce();
+
+    controller.stop();
   });
 
   it('no permite iniciar un controlador liberado', () => {
@@ -512,6 +532,266 @@ describe('Errores del reconocimiento de voz', () => {
     expect(options.onError).toHaveBeenCalledWith(
       'No fue posible iniciar el reconocimiento de voz.',
     );
+  });
+
+});
+
+describe('Reconocimiento de comandos repetidos', () => {
+
+  it('procesa tres comandos agrupados en un resultado', () => {
+
+    const options = createOptions();
+
+    const controller = createSpeechController(
+      options,
+      FakeRecognition,
+    )!;
+
+    controller.start();
+
+    getRecognition().onresult?.({
+      resultIndex: 0,
+      results: [
+        createResult('derecha derecha derecha'),
+      ],
+    });
+
+    expect(options.onCommand)
+      .toHaveBeenCalledTimes(3);
+
+    expect(options.onCommand.mock.calls).toEqual([
+      ['right'],
+      ['right'],
+      ['right'],
+    ]);
+  });
+
+  it('permite repetir el mismo comando en resultados distintos', () => {
+
+    const options = createOptions();
+
+    const controller = createSpeechController(
+      options,
+      FakeRecognition,
+    )!;
+
+    controller.start();
+
+    const recognition = getRecognition();
+
+    const results = [
+      createResult('derecha'),
+      createResult('derecha'),
+      createResult('derecha'),
+    ];
+
+    for (let index = 0; index < results.length; index++) {
+
+      recognition.onresult?.({
+        resultIndex: index,
+        results: results.slice(0, index + 1),
+      });
+    }
+
+    expect(options.onCommand)
+      .toHaveBeenCalledTimes(3);
+  });
+
+  it('procesa comandos repetidos en inglés', () => {
+
+    const options = createOptions();
+
+    const controller = createSpeechController(
+      {
+        ...options,
+        language: 'en-US',
+      },
+      FakeRecognition,
+    )!;
+
+    controller.start();
+
+    getRecognition().onresult?.({
+      resultIndex: 0,
+      results: [
+        createResult('right right right'),
+      ],
+    });
+
+    expect(getRecognition().lang).toBe('en-US');
+
+    expect(options.onCommand)
+      .toHaveBeenCalledTimes(3);
+  });
+
+});
+describe('Renovación de sesiones de voz', () => {
+
+  it.each([
+    ['derecha', 'es-EC', 'right'],
+    ['right', 'en-US', 'right'],
+  ] as const)(
+    'permite repetir diez veces el comando %s',
+    (command, language, expected) => {
+
+      const options = createOptions();
+
+      const controller = createSpeechController(
+        {
+          ...options,
+          language,
+        },
+        FakeRecognition,
+      )!;
+
+      controller.start();
+
+      for (let index = 0; index < 10; index++) {
+
+        const recognition = getRecognition();
+
+        recognition.onresult?.({
+          resultIndex: 0,
+          results: [
+            createResult(command),
+          ],
+        });
+
+        recognition.onend?.();
+
+        vi.advanceTimersByTime(250);
+      }
+
+      expect(options.onCommand)
+        .toHaveBeenCalledTimes(10);
+
+      expect(
+        options.onCommand.mock.calls.every(
+          call => call[0] === expected,
+        ),
+      ).toBe(true);
+
+      controller.stop();
+    },
+  );
+
+  it('conserva el idioma inglés al renovar sesiones', () => {
+
+    const controller = createSpeechController(
+      {
+        ...createOptions(),
+        language: 'en-US',
+      },
+      FakeRecognition,
+    )!;
+
+    controller.start();
+
+    getRecognition().onend?.();
+
+    vi.advanceTimersByTime(250);
+
+    expect(getRecognition().lang)
+      .toBe('en-US');
+
+    controller.stop();
+  });
+
+  it('cancela una reactivación pendiente al detenerse', () => {
+
+    const controller = createSpeechController(
+      createOptions(),
+      FakeRecognition,
+    )!;
+
+    controller.start();
+
+    getRecognition().onend?.();
+
+    controller.stop();
+
+    vi.advanceTimersByTime(5000);
+
+    expect(FakeRecognition.instances)
+      .toHaveLength(1);
+  });
+
+  it('cancela las reactivaciones al liberar el controlador', () => {
+
+    const controller = createSpeechController(
+      createOptions(),
+      FakeRecognition,
+    )!;
+
+    controller.start();
+
+    getRecognition().onend?.();
+
+    controller.dispose();
+
+    vi.advanceTimersByTime(5000);
+
+    expect(FakeRecognition.instances)
+      .toHaveLength(1);
+
+    expect(controller.start()).toBe(false);
+  });
+
+  it('no reactiva el micrófono si se deniega el permiso', () => {
+
+    const controller = createSpeechController(
+      createOptions(),
+      FakeRecognition,
+    )!;
+
+    controller.start();
+
+    const recognition = getRecognition();
+
+    recognition.onerror?.({
+      error: 'not-allowed',
+    });
+
+    recognition.onend?.();
+
+    vi.advanceTimersByTime(5000);
+
+    expect(FakeRecognition.instances)
+      .toHaveLength(1);
+  });
+
+  it('limita los intentos consecutivos sin voz', () => {
+
+    const options = createOptions();
+
+    const controller = createSpeechController(
+      options,
+      FakeRecognition,
+    )!;
+
+    controller.start();
+
+    for (let index = 0; index < 3; index++) {
+
+      const recognition = getRecognition();
+
+      recognition.onerror?.({
+        error: 'no-speech',
+      });
+
+      recognition.onend?.();
+
+      vi.advanceTimersByTime(250);
+    }
+
+    expect(FakeRecognition.instances)
+      .toHaveLength(3);
+
+    expect(options.onStatus)
+      .toHaveBeenLastCalledWith('idle');
+
+    expect(options.onError)
+      .toHaveBeenCalledOnce();
   });
 
 });
