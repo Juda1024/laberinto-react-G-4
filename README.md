@@ -202,6 +202,17 @@ El proyecto utiliza control de versiones mediante Git y un proceso incremental d
 
 La interfaz gráfica puede modificarse independientemente de los algoritmos y las reglas del videojuego.
 
+## Créditos de arte
+
+El tablero usa tiles de 16 × 16 px de dos packs CC0 de OpenGameArt:
+
+- *Hedge Maze and Ice Palace Tiles* — Spring Spring.
+- *Tiny Dungeon* — Kenney.
+
+Tipografías Fraunces, Space Grotesk e IBM Plex Mono bajo SIL Open Font License.
+Los detalles de licencia y las modificaciones aplicadas están en
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Información académica
 
 - Universidad: Universidad de las Fuerzas Armadas ESPE.

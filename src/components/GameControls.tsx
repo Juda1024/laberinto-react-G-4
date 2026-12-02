@@ -1,8 +1,8 @@
-import type { Direction, SpeechLanguage } from "../game/types";
+import type { Direction, SpeechLanguage } from '../game/types';
 
-import type { useMazeGame } from "../game/useMazeGame";
+import type { useMazeGame } from '../game/useMazeGame';
 
-import { isAutomaticMode, MIN_AI_DELAY, MAX_AI_DELAY } from "../game/gameState";
+import { isAutomaticMode, MIN_AI_DELAY, MAX_AI_DELAY } from '../game/gameState';
 
 interface GameControlsProps {
   game: ReturnType<typeof useMazeGame>;
@@ -15,75 +15,80 @@ const DIRECTIONS: {
   symbol: string;
 }[] = [
   {
-    direction: "up",
-    label: "Arriba",
-    symbol: "↑",
+    direction: 'up',
+    label: 'Arriba',
+    symbol: '↑',
   },
   {
-    direction: "left",
-    label: "Izquierda",
-    symbol: "←",
+    direction: 'left',
+    label: 'Izquierda',
+    symbol: '←',
   },
   {
-    direction: "down",
-    label: "Abajo",
-    symbol: "↓",
+    direction: 'down',
+    label: 'Abajo',
+    symbol: '↓',
   },
   {
-    direction: "right",
-    label: "Derecha",
-    symbol: "→",
+    direction: 'right',
+    label: 'Derecha',
+    symbol: '→',
   },
 ];
+
+const VOICE_LABELS = {
+  starting: 'Iniciando...',
+  listening: 'Escuchando',
+  idle: 'Desactivado',
+} as const;
 
 export function GameControls({ game }: GameControlsProps) {
   const { mode, status, speedMs } = game.state;
 
-  const isPlaying = status === "playing";
+  const isPlaying = status === 'playing';
 
-  const canStart = status === "ready" || status === "paused";
+  const canStart = status === 'ready' || status === 'paused';
 
-  const voiceActive = game.voice.status !== "idle";
+  const voiceActive = game.voice.status !== 'idle';
+
+  const listening = game.voice.status === 'listening';
 
   return (
-    <section className="control-panel" aria-label="Controles del juego">
-      <h2>Controles</h2>
-
-      {/* Controles generales de la partida. */}
-      <div className="button-group">
+    <>
+      {/* Transporte de la partida. */}
+      <div className="desk-block desk-transport">
         <button
           type="button"
-          className="primary-button"
+          className="btn btn--primary"
           disabled={!canStart}
           onClick={game.start}
         >
-          {status === "paused" ? "Continuar" : "Iniciar"}
+          {status === 'paused' ? 'Continuar' : 'Iniciar'}
         </button>
 
-        <button type="button" disabled={!isPlaying} onClick={game.pause}>
+        <button
+          type="button"
+          className="btn"
+          disabled={!isPlaying}
+          onClick={game.pause}
+        >
           Pausar
         </button>
 
-        <button type="button" onClick={game.reset}>
+        <button type="button" className="btn" onClick={game.reset}>
           Reiniciar
         </button>
       </div>
 
       {/* Controles exclusivos de la modalidad manual. */}
-      {mode === "manual" && (
-        <div className="mode-controls">
-          <h3>Movimiento manual</h3>
-
-          <p>
-            Utiliza las flechas del teclado, las teclas WASD o estos botones.
-          </p>
-
-          <div className="direction-pad">
-            {DIRECTIONS.map((item) => (
+      {mode === 'manual' && (
+        <section className="desk-block mode-panel">
+          <div className="dpad" role="group" aria-label="Controles de dirección">
+            {DIRECTIONS.map(item => (
               <button
                 key={item.direction}
                 type="button"
-                className={`direction-${item.direction}`}
+                className={`key key--${item.direction}`}
                 aria-label={item.label}
                 disabled={!isPlaying}
                 onClick={() => game.move(item.direction)}
@@ -92,13 +97,15 @@ export function GameControls({ game }: GameControlsProps) {
               </button>
             ))}
           </div>
-        </div>
+
+          <p className="desk-hint">También con flechas o WASD.</p>
+        </section>
       )}
 
       {/* Controles exclusivos del reconocimiento de voz. */}
-      {mode === "voice" && (
-        <div className="mode-controls">
-          <h3>Reconocimiento de voz</h3>
+      {mode === 'voice' && (
+        <section className="desk-block mode-panel">
+          <h2 className="field">Reconocimiento de voz</h2>
 
           {!game.speechSupported && (
             <p role="alert" className="error-message">
@@ -107,31 +114,34 @@ export function GameControls({ game }: GameControlsProps) {
             </p>
           )}
 
-          <label htmlFor="speech-language">Idioma</label>
+          <label className="field" htmlFor="speech-language">
+            Idioma
+          </label>
 
           <select
             id="speech-language"
+            className="select"
             value={game.language}
             onChange={(event) =>
               game.setLanguage(event.target.value as SpeechLanguage)
             }
           >
-            <option value="es-EC">Español</option>
+            <option value="es-EC">Español · es-EC</option>
 
-            <option value="en-US">English</option>
+            <option value="en-US">English · en-US</option>
           </select>
 
-          <p>
-            Comandos:{" "}
-            {game.language === "es-EC"
-              ? "Arriba, derecha, abajo, izquierda."
-              : "Up, right, down, left."}
+          <p className="desk-hint">
+            Comandos:{' '}
+            {game.language === 'es-EC'
+              ? 'arriba, derecha, abajo, izquierda.'
+              : 'up, right, down, left.'}
           </p>
 
-          <div className="button-group">
+          <div className="voice-actions">
             <button
               type="button"
-              className="primary-button"
+              className="btn btn--primary"
               disabled={!isPlaying || !game.speechSupported || voiceActive}
               onClick={game.startVoice}
             >
@@ -140,6 +150,7 @@ export function GameControls({ game }: GameControlsProps) {
 
             <button
               type="button"
+              className="btn"
               disabled={!voiceActive}
               onClick={game.stopVoice}
             >
@@ -147,20 +158,25 @@ export function GameControls({ game }: GameControlsProps) {
             </button>
           </div>
 
-          <p aria-live="polite">
-            Micrófono:{" "}
-            <strong>
-              {game.voice.status === "starting"
-                ? "Iniciando..."
-                : game.voice.status === "listening"
-                  ? "Escuchando"
-                  : "Desactivado"}
-            </strong>
+          <p className="voice-status" aria-live="polite">
+            <span
+              className={`status-dot ${
+                listening ? 'status-dot--listening' : ''
+              }`}
+              aria-hidden="true"
+            />
+            Micrófono: <strong>{VOICE_LABELS[game.voice.status]}</strong>
           </p>
 
-          <p>
-            Último texto reconocido:{" "}
-            <strong>{game.voice.transcript || "—"}</strong>
+          <div className="transcript">
+            <span className="eyebrow">Último comando</span>
+            <strong className="transcript-value">
+              {game.voice.transcript || '—'}
+            </strong>
+          </div>
+
+          <p className="desk-note">
+            Requiere Microsoft Edge y permisos de micrófono.
           </p>
 
           {game.voice.error && (
@@ -168,44 +184,47 @@ export function GameControls({ game }: GameControlsProps) {
               {game.voice.error}
             </p>
           )}
-        </div>
+        </section>
       )}
 
       {/* Controles compartidos por las dos IA. */}
       {isAutomaticMode(mode) && (
-        <div className="mode-controls">
-          <h3>Resolución automática</h3>
+        <section className="desk-block mode-panel">
+          <h2 className="field">Resolución automática</h2>
 
-          <p>
-            {mode === "right-hand"
-              ? "Estrategia de seguimiento de la pared derecha."
-              : "Estrategia de seguimiento de la pared izquierda."}
+          <p className="desk-hint">
+            {mode === 'right-hand'
+              ? 'Sigue la pared derecha.'
+              : 'Sigue la pared izquierda.'}
           </p>
 
-          <label htmlFor="ai-speed">
-            Intervalo entre movimientos: {speedMs} ms
-          </label>
+          <div className="slider-block">
+            <label className="slider-label" htmlFor="ai-speed">
+              Intervalo entre movimientos: <strong>{speedMs} ms</strong>
+            </label>
 
-          <input
-            id="ai-speed"
-            type="range"
-            min={MIN_AI_DELAY}
-            max={MAX_AI_DELAY}
-            step={50}
-            value={speedMs}
-            onChange={(event) => game.setSpeed(Number(event.target.value))}
-          />
+            <input
+              id="ai-speed"
+              className="range"
+              type="range"
+              min={MIN_AI_DELAY}
+              max={MAX_AI_DELAY}
+              step={50}
+              value={speedMs}
+              onChange={(event) => game.setSpeed(Number(event.target.value))}
+            />
 
-          <div className="range-labels">
-            <span>Más rápido</span>
-            <span>Más lento</span>
+            <div className="slider-ends">
+              <span>Más rápido</span>
+              <span>Más lento</span>
+            </div>
           </div>
 
-          <p>
-            Velocidad: <strong>{(1000 / speedMs).toFixed(1)} pasos/s</strong>
+          <p className="rate">
+            Velocidad <strong>{(1000 / speedMs).toFixed(1)} pasos/s</strong>
           </p>
-        </div>
+        </section>
       )}
-    </section>
+    </>
   );
 }

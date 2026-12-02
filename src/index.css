@@ -1,78 +1,127 @@
-:root {
-  font-family: Arial, Helvetica, sans-serif;
-  color: #1f2937;
-  background: #f3f4f6;
-  line-height: 1.5;
-  font-weight: 400;
+/* ============================================================
+   LABERINTO · JARDÍN DE SETO
+   Tokens, base y armazón de viewport completo.
+   La página no hace scroll: la app ocupa 100dvh y comprime.
+   ============================================================ */
 
+:root {
+  color-scheme: dark;
+
+  /* Superficies */
+  --bg: #080d09;
+  --bg-2: #121a13;
+  --panel: #16221a;
+  --panel-2: #1d2c21;
+  --panel-inset: #0f1812;
+
+  /* Líneas */
+  --border: #2c4030;
+  --border-strong: #405c44;
+  --brass: #d9b273;
+  --brass-dim: rgba(217, 178, 115, 0.32);
+
+  /* Texto */
+  --text: #f2ecdd;
+  --text-muted: #b6c3ad;
+  --text-dim: #8d9c86;
+
+  /* Acentos */
+  --lantern: #f2a63b;
+  --lantern-hi: #ffd08a;
+  --lantern-soft: rgba(242, 166, 59, 0.12);
+  --jade: #57d393;
+  --jade-soft: rgba(87, 211, 147, 0.12);
+  --ember: #e0603f;
+
+  /* Tablero */
+  --board-bed: #0a0f0a;
+  --trail: rgba(242, 166, 59, 0.42);
+
+  /* Tipografía */
+  --font-body: "Space Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Forma */
+  --radius: 3px;
+  --radius-sm: 2px;
+
+  font-family: var(--font-body);
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--text);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
   margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(85% 60% at 50% -12%, rgba(242, 166, 59, 0.07), rgba(8, 13, 9, 0) 60%),
+    var(--bg);
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(125% 105% at 50% 45%, transparent 52%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+::selection {
+  background: rgba(242, 166, 59, 0.28);
 }
 
 h1,
 h2,
 h3,
-p {
+p,
+dl,
+dd,
+dt,
+ul {
   margin: 0;
 }
 
-button,
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
 input,
 select {
   font: inherit;
+  color: inherit;
 }
 
-button {
-  padding: 10px 14px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #1f2937;
-  cursor: pointer;
+:focus-visible {
+  outline: 2px solid var(--lantern);
+  outline-offset: 2px;
 }
 
-button:not(:disabled):hover {
-  background: #e5e7eb;
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 3px solid #60a5fa;
-  outline-offset: 3px;
-}
-
-select {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #1f2937;
-}
-
-input[type='range'] {
-  width: 100%;
-  accent-color: #2563eb;
-  cursor: pointer;
-}
-
-#root {
-  min-height: 100vh;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

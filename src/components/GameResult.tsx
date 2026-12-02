@@ -8,6 +8,7 @@ interface GameResultProps {
   onReset: () => void;
 }
 
+// Resultado de la partida, superpuesto sobre el tablero.
 export function GameResult({
   state,
   elapsedMs,
@@ -27,39 +28,48 @@ export function GameResult({
   const hasWon = status === 'won';
 
   return (
-    <section
-      className={`game-result ${
-        hasWon ? 'result-won' : 'result-stuck'
-      }`}
-      role="status"
-    >
-      <h2>
-        {hasWon
-          ? '¡Laberinto completado!'
-          : 'La IA no pudo continuar'}
-      </h2>
-
-      <p>
-        {hasWon
-          ? 'El personaje ha alcanzado la meta.'
-          : 'Se detectó un ciclo o no existen movimientos disponibles.'}
-      </p>
-
-      <p>
-        Movimientos: <strong>{moves}</strong>
-      </p>
-
-      <p>
-        Tiempo:{' '}
-        <strong>{formatTime(elapsedMs)}</strong>
-      </p>
-
-      <button
-        type="button"
-        onClick={onReset}
+    <div className="board-result" role="status">
+      <div
+        className={`result-card ${
+          hasWon ? 'result-card--won' : 'result-card--stuck'
+        }`}
       >
-        Nueva partida
-      </button>
-    </section>
+        <span
+          className={`eyebrow ${
+            hasWon ? 'result-eyebrow' : 'result-eyebrow--stuck'
+          }`}
+        >
+          {hasWon ? 'Recorrido completado' : 'Sin salida'}
+        </span>
+
+        <h2>
+          {hasWon
+            ? '¡Laberinto completado!'
+            : 'La IA no pudo continuar'}
+        </h2>
+
+        {!hasWon && (
+          <p>
+            Se detectó un ciclo o no existen movimientos disponibles.
+          </p>
+        )}
+
+        <dl className="result-stats">
+          <div>
+            <dt>Movimientos</dt>
+            <dd>{moves}</dd>
+          </div>
+
+          <div>
+            <dt>Tiempo</dt>
+            <dd>{formatTime(elapsedMs)}</dd>
+          </div>
+        </dl>
+
+        <button type="button" className="btn btn--primary" onClick={onReset}>
+          Nueva partida
+        </button>
+      </div>
+    </div>
   );
 }

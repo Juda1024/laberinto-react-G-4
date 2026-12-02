@@ -54,120 +54,91 @@ export const MazeBoard = memo(function MazeBoard({
   );
 
   const boardStyle: CSSProperties = {
-    gridTemplateColumns: `repeat(${columns}, 1fr)`,
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+    gridTemplateRows: `repeat(${maze.length}, minmax(0, 1fr))`,
   };
 
   return (
-    <section
-      className="board-section"
-      aria-label="Tablero del laberinto"
+    <div
+      className="board-grid"
+      style={boardStyle}
+      role="img"
+      aria-label={
+        `Laberinto. Personaje en fila ${position.row + 1}, ` +
+        `columna ${position.col + 1}, orientado hacia ${facing}.`
+      }
     >
-      <div
-        className="maze-board"
-        style={boardStyle}
-        role="img"
-        aria-label={
-          `Laberinto. Personaje en fila ${position.row + 1}, ` +
-          `columna ${position.col + 1}.`
-        }
-      >
-        {maze.map((row, rowIndex) =>
-          row.map((cell, colIndex) => {
+      {maze.map((row, rowIndex) =>
+        row.map((cell, colIndex) => {
 
-            const current = {
-              row: rowIndex,
-              col: colIndex,
-            };
+          const current = {
+            row: rowIndex,
+            col: colIndex,
+          };
 
-            const key = positionKey(current);
+          const key = positionKey(current);
 
-            const isPlayer = samePosition(
-              position,
-              current,
-            );
+          const isPlayer = samePosition(
+            position,
+            current,
+          );
 
-            const classes = ['maze-cell'];
+          const classes = ['cell'];
 
-            if (cell === WALL) {
-              classes.push('wall');
-            } else {
-              classes.push('path');
+          if (cell === WALL) {
+            classes.push('wall');
+
+            const variant = (rowIndex * 7 + colIndex) % 11;
+
+            if (variant === 0) {
+              classes.push('wall-flower');
+            } else if (variant === 4) {
+              classes.push('wall-plain');
             }
+          } else {
+            classes.push('path');
+          }
 
-            if (
-              cell !== WALL &&
-              visited.has(key)
-            ) {
-              classes.push('visited');
-            }
+          if (
+            cell !== WALL &&
+            visited.has(key)
+          ) {
+            classes.push('visited');
+          }
 
-            if (cell === START) {
-              classes.push('start');
-            }
+          if (cell === START) {
+            classes.push('start');
+          }
 
-            if (cell === GOAL) {
-              classes.push('goal');
-            }
+          if (cell === GOAL) {
+            classes.push('goal');
+          }
 
-            if (isPlayer) {
-              classes.push('player-cell');
-            }
+          if (isPlayer) {
+            classes.push('player-cell');
+          }
 
-            return (
-              <div
-                key={key}
-                className={classes.join(' ')}
-                data-testid={`cell-${key}`}
-                aria-hidden="true"
-              >
-                {isPlayer
-                  ? (
-                    <span className="player">
-                      {PLAYER_SYMBOLS[facing]}
-                    </span>
-                  )
-                  : cell === GOAL
-                    ? 'M'
-                    : cell === START
-                      ? 'I'
-                      : null}
-              </div>
-            );
-          }),
-        )}
-      </div>
-
-      <div className="maze-legend">
-        <span>
-          <i className="legend-color wall" />
-          Pared
-        </span>
-
-        <span>
-          <i className="legend-color path" />
-          Camino
-        </span>
-
-        <span>
-          <i className="legend-color visited" />
-          Recorrido
-        </span>
-
-        <span>
-          <i className="legend-color start" />
-          Inicio
-        </span>
-
-        <span>
-          <i className="legend-color goal" />
-          Meta
-        </span>
-
-        <span>
-          <i className="legend-color player-color" />
-          Personaje
-        </span>
-      </div>
-    </section>
+          return (
+            <div
+              key={key}
+              className={classes.join(' ')}
+              data-testid={`cell-${key}`}
+              aria-hidden="true"
+            >
+              {isPlayer && (
+                <span className={`player player--${facing}`}>
+                  <i
+                    className="player-facing"
+                    aria-hidden="true"
+                  >
+                    {PLAYER_SYMBOLS[facing]}
+                  </i>
+                </span>
+              )}
+            </div>
+          );
+        }),
+      )}
+    </div>
   );
 });
