@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Design Studio (maquetas y archivos de trabajo del diseno)
+design-studio
