@@ -22,6 +22,8 @@ import {
 import { getRightHandMove } from './rightHandAI';
 import { getLeftHandMove } from './leftHandAI';
 
+import { visibleKeys } from './visibility';
+
 // Velocidades permitidas para las IA.
 export const MIN_AI_DELAY = 50;
 export const MAX_AI_DELAY = 1000;
@@ -37,6 +39,9 @@ export interface GameState {
 
   readonly moves: number;
   readonly trail: readonly Position[];
+
+  /** Casillas que el farol ya alumbró en algún momento. */
+  readonly explored: ReadonlySet<string>;
 
   readonly speedMs: number;
 
@@ -100,6 +105,8 @@ export function createGameState(
 
     moves: 0,
     trail: [position],
+
+    explored: visibleKeys(maze, position),
 
     speedMs,
 
@@ -173,6 +180,11 @@ function applyMove(
 
     moves: state.moves + 1,
     trail: [...state.trail, nextPosition],
+
+    explored: new Set([
+      ...state.explored,
+      ...visibleKeys(state.maze, nextPosition),
+    ]),
 
     clockMs: Math.max(state.clockMs, now),
   };

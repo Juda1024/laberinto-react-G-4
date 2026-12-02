@@ -19,11 +19,17 @@ import {
   positionKey,
 } from '../game/mazeLogic';
 
+import {
+  LIGHT_EDGE,
+  lightFrom,
+} from '../game/visibility';
+
 interface MazeBoardProps {
   maze: Maze;
   position: Position;
   facing: Direction;
   trail: readonly Position[];
+  explored: ReadonlySet<string>;
 }
 
 // Representación de la orientación del personaje.
@@ -40,6 +46,7 @@ export const MazeBoard = memo(function MazeBoard({
   position,
   facing,
   trail,
+  explored,
 }: MazeBoardProps) {
 
   // Facilita la consulta de las posiciones visitadas.
@@ -47,6 +54,23 @@ export const MazeBoard = memo(function MazeBoard({
     () => new Set(trail.map(positionKey)),
     [trail],
   );
+
+  // Luz del farol: lo que alumbra ahora y la orilla del círculo.
+  const { lit, edge } = useMemo(() => {
+
+    const lit = new Set<string>();
+    const edge = new Set<string>();
+
+    for (const cell of lightFrom(maze, position)) {
+      lit.add(cell.key);
+
+      if (cell.distance > LIGHT_EDGE) {
+        edge.add(cell.key);
+      }
+    }
+
+    return { lit, edge };
+  }, [maze, position]);
 
   const columns = Math.max(
     1,
@@ -85,37 +109,52 @@ export const MazeBoard = memo(function MazeBoard({
 
           const classes = ['cell'];
 
-          if (cell === WALL) {
-            classes.push('wall');
+          const isLit = lit.has(key);
 
-            const variant = (rowIndex * 7 + colIndex) % 11;
+          const isKnown = isLit || explored.has(key);
 
-            if (variant === 0) {
-              classes.push('wall-flower');
-            } else if (variant === 4) {
-              classes.push('wall-plain');
-            }
+          if (!isKnown) {
+            // Fuera de la luz y nunca visto: no se revela nada.
+            classes.push('unknown');
           } else {
-            classes.push('path');
-          }
+            classes.push(
+              isLit
+                ? (edge.has(key) ? 'lit-edge' : 'lit')
+                : 'dim',
+            );
 
-          if (
-            cell !== WALL &&
-            visited.has(key)
-          ) {
-            classes.push('visited');
-          }
+            if (cell === WALL) {
+              classes.push('wall');
 
-          if (cell === START) {
-            classes.push('start');
-          }
+              const variant = (rowIndex * 7 + colIndex) % 11;
 
-          if (cell === GOAL) {
-            classes.push('goal');
-          }
+              if (variant === 0) {
+                classes.push('wall-flower');
+              } else if (variant === 4) {
+                classes.push('wall-plain');
+              }
+            } else {
+              classes.push('path');
+            }
 
-          if (isPlayer) {
-            classes.push('player-cell');
+            if (
+              cell !== WALL &&
+              visited.has(key)
+            ) {
+              classes.push('visited');
+            }
+
+            if (cell === START) {
+              classes.push('start');
+            }
+
+            if (cell === GOAL) {
+              classes.push('goal');
+            }
+
+            if (isPlayer) {
+              classes.push('player-cell');
+            }
           }
 
           return (

@@ -76,6 +76,7 @@ function App() {
               position={position}
               facing={facing}
               trail={trail}
+              explored={game.state.explored}
             />
 
             <GameResult

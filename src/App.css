@@ -205,6 +205,25 @@
     inset 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
+/* --- Luz del farol: lo no visto, lo recordado y la orilla --- */
+.cell.unknown {
+  background: var(--board-bed);
+  box-shadow: none;
+}
+
+.cell.unknown::before,
+.cell.unknown::after {
+  content: none;
+}
+
+.cell.dim {
+  filter: brightness(0.34) saturate(0.5);
+}
+
+.cell.lit-edge {
+  filter: brightness(0.72);
+}
+
 /* Camino pisado: pozo de luz + huella. */
 .cell.path.visited {
   background-image:

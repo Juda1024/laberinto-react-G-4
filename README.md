@@ -29,6 +29,7 @@ Se conserva la matriz original de 19 × 19 casillas y se utiliza una arquitectur
 - Cronómetro de tiempo efectivo.
 - Contador de movimientos válidos.
 - Visualización del camino recorrido.
+- Luz de farol: solo se ve el entorno cercano del personaje y lo ya explorado.
 - Pausa, continuación y reinicio de partidas.
 - Interfaz adaptable a diferentes tamaños de pantalla.
 - Pruebas unitarias y de integración.

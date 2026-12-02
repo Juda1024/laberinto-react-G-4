@@ -596,3 +596,41 @@ describe('Protección frente a eventos antiguos', () => {
   });
 
 });
+describe('Luz del farol en el estado', () => {
+
+  it('empieza alumbrando el entorno del inicio', () => {
+    const state = createGameState();
+
+    expect(state.explored.size).toBeGreaterThan(0);
+
+    expect(
+      state.explored.has(
+        `${state.position.row},${state.position.col}`,
+      ),
+    ).toBe(true);
+  });
+
+  it('recuerda lo visto al moverse', () => {
+    const before = move(running(), 'down');
+
+    const after = move(before, 'right');
+
+    for (const cellKey of before.explored) {
+      expect(after.explored.has(cellKey)).toBe(true);
+    }
+
+    expect(after.explored.size)
+      .toBeGreaterThan(before.explored.size);
+  });
+
+  it('olvida lo explorado al reiniciar', () => {
+    const explored = move(move(running(), 'down'), 'right');
+
+    const reset = gameReducer(explored, { type: 'reset' });
+
+    expect(reset.trail).toHaveLength(1);
+    expect(reset.explored.size)
+      .toBeLessThan(explored.explored.size);
+  });
+
+});
